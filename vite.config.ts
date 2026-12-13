@@ -59,6 +59,8 @@ export const workbox: VitePWAOptions['workbox'] = {
   ],
 };
 
+const phoneShot = (name: string, label: string) => ({ src: `screenshots/${name}.webp`, sizes: '1081x1999', type: 'image/webp', form_factor: 'narrow' as const, label });
+
 export const manifest: VitePWAOptions['manifest'] = {
   name: 'Mangalore Bus',
   short_name: 'MangaloreBus',
@@ -78,6 +80,13 @@ export const manifest: VitePWAOptions['manifest'] = {
     ICON_192,
     { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
     { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+  ],
+  screenshots: [
+    phoneShot('nearby', 'Nearby: the closest stops and their buses'),
+    phoneShot('plan', 'Plan: a direct 45C from State Bank to Katipalla Kaikamba, with the fare'),
+    phoneShot('route', 'Route 45C with its stops in order'),
+    phoneShot('trip', 'Trip on the map: get off at Katipalla Kaikamba'),
+    { src: 'screenshots/desktop.webp', sizes: '1440x900', type: 'image/webp', form_factor: 'wide', label: 'On a computer: the nearest stops beside the map' },
   ],
 };
 
