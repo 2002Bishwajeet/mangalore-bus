@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="description" content="Ride Mangalore like a local. Find your bus, the stop to catch it and when to get off. Works offline and is free." />
+    <meta name="description" content="Mangalore (Mangaluru) city bus routes, stops and timings. Find your bus, the stop to catch it and when to get off. Works offline and is free." />
     <meta name="apple-mobile-web-app-title" content="MangaloreBus" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="%SITE_URL%" />
@@ -30,9 +30,32 @@
         if (th === 'light' || th === 'dark') document.documentElement.setAttribute('data-theme', th);
       } catch (e) {}
     </script>
+    <style>
+      .home {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 24px 16px;
+      }
+      .home > * + * {
+        margin-top: 12px;
+      }
+      .home h2 {
+        margin-top: 24px;
+        font: var(--title-medium);
+      }
+      .home a {
+        display: inline-block;
+        padding: 12px 0;
+        margin: -12px 0;
+        color: var(--primary);
+      }
+      .home li {
+        padding: 12px 0;
+      }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"><!--home--></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

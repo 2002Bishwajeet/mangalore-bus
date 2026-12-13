@@ -7,5 +7,9 @@ import './styles/components.css';
 
 loadLang(getLang())
   .catch(() => {})
-  .then(() => render(<App />, document.getElementById('app')!));
+  .then(() => {
+    const root = document.getElementById('app')!;
+    root.textContent = '';
+    render(<App />, root);
+  });
 import('./splash').then((m) => m.addSplashLinks());

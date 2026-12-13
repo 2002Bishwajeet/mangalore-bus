@@ -6,7 +6,7 @@ import { setLang, t } from '../../src/i18n/t';
 import { mapsLink } from '../../src/maps-link';
 import { href } from '../../src/router';
 import type { Departures, Network, Route, Stop } from '../../src/types';
-import { esc, layout, type Crumb, type Page } from './layout';
+import { credits, esc, layout, PLACE, WARNING, type Crumb, type Page } from './layout';
 
 export const PAGE_DIRS = ['route', 'stop', 'routes'] as const;
 
@@ -15,8 +15,13 @@ const RELATED_STOPS = 3;
 const HOME: Crumb = { name: BRAND, path: '' };
 const DAYS: Record<Departures['days'], string> = { daily: 'daily', weekdays: 'Monday to Saturday', sundays: 'Sundays' };
 
-export const busyStops = (net: Network): Stop[] =>
-  net.stops.filter((s) => net.routes.filter((r) => r.stopIds.includes(s.id)).length >= BUSY_ROUTES);
+export const routesAt = (net: Network, id: string) => net.routes.filter((r) => r.stopIds.includes(id)).length;
+
+export const busyStops = (net: Network): Stop[] => net.stops.filter((s) => routesAt(net, s.id) >= BUSY_ROUTES);
+
+export const knNamed = (s: Stop) => esc(s.name.en) + (s.name.kn ? ` <span lang="kn">${esc(s.name.kn)}</span>` : '');
+
+export const pageNetwork = (net: Network): Network => ({ ...net, routes: net.routes.filter((r) => r.source !== 'blog') });
 
 function site(net: Network) {
   const allRoutes: Crumb = { name: t('route.all'), path: 'routes/' };
@@ -24,10 +29,7 @@ function site(net: Network) {
   const routes = new Map(net.routes.map((r) => [r.id, r]));
   const busy = new Set(busyStops(net).map((s) => s.id));
   const en = (id: string) => stops.get(id)?.name.en ?? id;
-  const named = (id: string) => {
-    const kn = stops.get(id)?.name.kn;
-    return esc(en(id)) + (kn ? ` <span lang="kn">${esc(kn)}</span>` : '');
-  };
+  const named = (id: string) => knNamed(stops.get(id)!);
   const stopLink = (id: string) => (busy.has(id) ? `<a href="../../stop/${id}/">${named(id)}</a>` : named(id));
   const plate = (r: Route, to: string) => `<a href="${to}">${esc(r.number)}</a>`;
   const app = (route: Parameters<typeof href>[0]) => `../../${href(route)}`;
@@ -69,11 +71,11 @@ function site(net: Network) {
     return {
       path: `route/${r.id}/`,
       title: `${r.number} bus route in Mangalore: ${from} to ${to} | ${BRAND}`,
-      description: `${operator(r)} ${r.number} runs from ${from} to ${to}: ${r.stopIds.length} stops${freq && `, ${freq}`}.`,
+      description: `${operator(r)} ${r.number} runs from ${from} to ${to} in ${PLACE}: ${r.stopIds.length} stops${freq && `, ${freq}`}.`,
       crumbs: [HOME, allRoutes, { name: r.number, path: `route/${r.id}/` }],
       body: [
         `<h1><span class="plate">${esc(r.number)}</span><span class="vh">:</span> ${esc(from)} → ${esc(to)}</h1>`,
-        `<p class="meta">${line(operator(r), freq, fare(r))}</p>`,
+        `<p class="meta">${line(`${operator(r)} in ${PLACE}`, freq, fare(r))}</p>`,
         incomplete ? '<p class="note">Stops may be incomplete.</p>' : '',
         `<p class="actions"><a class="btn" href="${app({ name: 'route', params: { id: r.id } })}">Open in app</a><a class="btn" href="${app({ name: 'plan', params: {} })}">Plan a trip</a></p>`,
         departures(r),
@@ -100,11 +102,11 @@ function site(net: Network) {
     return {
       path: `stop/${s.id}/`,
       title: `Buses from ${s.name.en}, Mangalore: routes and stops | ${BRAND}`,
-      description: `${through.length} bus routes stop at ${s.name.en}, Mangalore: ${through.map((r) => r.number).join(', ')}.`,
+      description: `${through.length} bus routes stop at ${s.name.en}, ${PLACE}: ${through.map((r) => r.number).join(', ')}.`,
       crumbs: [HOME, { name: s.name.en, path: `stop/${s.id}/` }],
       body: [
         `<h1>${named(s.id)}</h1>`,
-        `<p class="meta">${pointText(s)} · <a href="${esc(walk)}">${t('maps.walk')}</a> (Google Maps)</p>`,
+        `<p class="meta">Bus stop in ${PLACE} · ${pointText(s)} · <a href="${esc(walk)}">${t('maps.walk')}</a> (Google Maps)</p>`,
         s.approx ? `<p class="note">${t('approx.note')}.</p>` : '',
         `<p class="actions"><a class="btn" href="${app({ name: 'nearby', params: { stop: s.id } })}">Open in app</a><a class="btn" href="${app({ name: 'plan', params: { from: { kind: 'stop', id: s.id } } })}">Plan a trip from here</a></p>`,
         points.length ? `<h2>Boarding points</h2>\n<ul class="rows">\n${points.join('\n')}\n</ul>` : '',
@@ -122,6 +124,7 @@ function site(net: Network) {
     ranges.set(range, [...(ranges.get(range) ?? []), r]);
   }
   const rangeName = (range: string) => (range === 'named' ? 'by name' : range.replace('-', '–'));
+  const rangeCrumb = (range: string): Crumb => ({ name: `Routes ${rangeName(range)}`, path: `routes/${range}/` });
 
   function rangePage([range, rs]: [string, Route[]]): Page {
     const name = rangeName(range);
@@ -129,7 +132,7 @@ function site(net: Network) {
       path: `routes/${range}/`,
       title: `Bus routes ${name} in Mangalore | ${BRAND}`,
       description: `${rs.length} city bus routes in Mangalore, numbered ${name}: ${rs.map((r) => r.number).join(', ')}.`,
-      crumbs: [HOME, allRoutes, { name: `Routes ${name}`, path: `routes/${range}/` }],
+      crumbs: [HOME, allRoutes, rangeCrumb(range)],
       body: `<h1>Bus routes ${esc(name)} in Mangalore</h1>\n<p class="actions"><a class="btn" href="${app({ name: 'routes', params: {} })}">Open in app</a></p>\n<ul class="lines">\n${rs
         .map((r) => `<li>${plate(r, `../../route/${r.id}/`)} ${esc(en(r.from))} → ${esc(en(r.to))}`)
         .join('\n')}\n</ul>`,
@@ -139,8 +142,9 @@ function site(net: Network) {
   const index: Page = {
     path: allRoutes.path,
     title: `All bus routes in Mangalore | ${BRAND}`,
-    description: `Every city bus route in Mangalore, private and KSRTC: ${net.routes.length} routes with their stops, how often they run and fares.`,
+    description: `Every city bus route in ${PLACE}, private and KSRTC: ${net.routes.length} routes with their stops, how often they run and fares.`,
     crumbs: [HOME, allRoutes],
+    items: [...ranges.keys()].map(rangeCrumb),
     body: `<h1>Bus routes in Mangalore</h1>\n<p class="actions"><a class="btn" href="../${href({ name: 'routes', params: {} })}">Open in app</a></p>\n<ul class="rows">\n${[...ranges]
       .map(([range, rs]) => `<li><a href="${range}/">Routes ${rangeName(range)}</a>: ${rs.length} routes</li>`)
       .join('\n')}\n</ul>`,
@@ -156,10 +160,30 @@ ${urls.map((u) => `<url><loc>${u}</loc><lastmod>${lastmod}</lastmod></url>`).joi
 </urlset>
 `;
 
+const llms = (net: Network, siteUrl: string) => `# ${BRAND}
+
+> ${PLACE} city bus routes and stops, private and KSRTC: which bus to take, where to catch it and when to get off. A free web app that works offline, in English, Kannada and Hindi.
+
+${WARNING}
+
+## Data
+
+${credits()
+  .map((c) => `- ${c}`)
+  .join('\n')}
+
+## Pages
+
+- [All bus routes](${siteUrl}routes/): ${net.routes.length} routes with their stops, how often they run and fares
+- [Sitemap](${siteUrl}sitemap.xml): every route page and every stop on ${BUSY_ROUTES} or more routes
+`;
+
 export function buildPages(net: Network, siteUrl: string): Map<string, string> {
   setLang('en');
-  const pages = site({ ...net, routes: net.routes.filter((r) => r.source !== 'blog') });
+  const shown = pageNetwork(net);
+  const pages = site(shown);
   const files = new Map(pages.map((p) => [`${p.path}index.html`, layout(p, siteUrl)]));
   files.set('sitemap.xml', sitemap([siteUrl, ...pages.map((p) => siteUrl + p.path)], net.version));
+  files.set('llms.txt', llms(shown, siteUrl));
   return files;
 }
