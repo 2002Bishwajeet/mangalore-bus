@@ -364,3 +364,15 @@ test('the manifest has an id, travel categories, and Plan and Nearby shortcuts w
   ]);
   for (const s of shortcuts) expect(s.icons).toEqual([{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }]);
 });
+
+test('every manifest screenshot exists at its stated size, with a phone set and a wide one', () => {
+  const shots = manifest ? manifest.screenshots! : [];
+  expect(shots.filter((s) => s.form_factor === 'narrow').length).toBeGreaterThanOrEqual(2);
+  expect(shots.some((s) => s.form_factor === 'wide')).toBe(true);
+  for (const s of shots) {
+    const webp = readFileSync(`public/${s.src}`);
+    const [w, h] = s.sizes!.split('x').map(Number);
+    expect([webp.readUIntLE(26, 2) & 0x3fff, webp.readUIntLE(28, 2) & 0x3fff], s.src).toEqual([w, h]);
+    expect(s.label).toBeTruthy();
+  }
+});
