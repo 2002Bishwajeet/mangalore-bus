@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { parseRoute } from '../src/router';
 import type { Network, Route } from '../src/types';
-import { workbox } from '../vite.config';
-import { buildPages, busyStops, PAGE_DIRS } from '../scripts/pages/pages';
+import { manifest, workbox } from '../vite.config';
+import { buildPages, busyStops, PAGE_DIRS, withHome } from '../scripts/pages/pages';
+import { credits, esc } from '../scripts/pages/layout';
 
 const SITE = 'https://mangalorebus.in/';
 const full: Network = JSON.parse(readFileSync('public/data/network.json', 'utf8'));
@@ -17,12 +18,14 @@ const first = (src: string, re: RegExp) => re.exec(src)?.[1];
 const all = (src: string, re: RegExp) => [...src.matchAll(re)].map((m) => m[1]);
 const text = (src: string) => src.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&');
 const title = (src: string) => first(src, /<title>([^<]*)<\/title>/);
+const description = (src: string) => first(src, /<meta name="description" content="([^"]+)"/);
+const ld = (src: string) => JSON.parse(first(src, /<script type="application\/ld\+json">([^<]+)<\/script>/)!);
 const h1 = (src: string) => text(first(src, /<h1[^>]*>([\s\S]*?)<\/h1>/) ?? '');
 const routesThrough = (id: string) => net.routes.filter((r) => r.stopIds.includes(id)).length;
 const rangePaths = all(page('routes/'), /<li><a href="([^"]+)">Routes /g).map((p) => `routes/${p}`);
 
 describe('generated search pages (#241)', () => {
-  test('one page per route, per stop on 5 or more routes, the routes index, its number ranges and a sitemap', () => {
+  test('one page per route, per stop on 5 or more routes, the routes index, its number ranges, a sitemap and llms.txt', () => {
     const busy = net.stops.filter((s) => routesThrough(s.id) >= 5);
     expect(busyStops(net).map((s) => s.id)).toEqual(busy.map((s) => s.id));
     expect([...files.keys()].sort()).toEqual(
@@ -32,6 +35,7 @@ describe('generated search pages (#241)', () => {
         'routes/index.html',
         ...rangePaths.map((p) => `${p}index.html`),
         'sitemap.xml',
+        'llms.txt',
       ].sort(),
     );
   });
@@ -139,10 +143,28 @@ describe('generated search pages (#241)', () => {
     expect(page('routes/')).toContain('<a class="btn" href="../#/routes">Open in app</a>');
   });
 
-  test('a page carries BreadcrumbList JSON-LD only', () => {
-    const ld = JSON.parse(first(page('route/45c/'), /<script type="application\/ld\+json">([^<]+)<\/script>/)!);
-    expect(ld['@type']).toBe('BreadcrumbList');
-    expect(ld.itemListElement.map((i: { item: string }) => i.item)).toEqual([SITE, `${SITE}routes/`, `${SITE}route/45c/`]);
+  test('a route page carries BreadcrumbList JSON-LD only', () => {
+    const [crumbs, ...rest] = ld(page('route/45c/'))['@graph'];
+    expect(rest).toEqual([]);
+    expect(crumbs['@type']).toBe('BreadcrumbList');
+    expect(crumbs.itemListElement.map((i: { item: string }) => i.item)).toEqual([SITE, `${SITE}routes/`, `${SITE}route/45c/`]);
+  });
+
+  test('the routes index also lists its range pages as an ItemList (#310)', () => {
+    const [crumbs, items] = ld(page('routes/'))['@graph'];
+    expect(crumbs['@type']).toBe('BreadcrumbList');
+    expect(items['@type']).toBe('ItemList');
+    expect(items.itemListElement.map((i: { item: string }) => i.item)).toEqual(rangePaths.map((p) => SITE + p));
+  });
+
+  test('route and stop pages say Mangalore (Mangaluru) in their description and intro line, and Mangalore first in the title (#310)', () => {
+    for (const path of ['route/45c/', 'stop/kankanady/']) {
+      const src = page(path);
+      expect(description(src), path).toContain('Mangalore (Mangaluru)');
+      expect(text(first(src, /<p class="meta">(.*)<\/p>/)!), path).toContain('in Mangalore (Mangaluru)');
+      expect(title(src), path).toMatch(/^[^|]*Mangalore[^|]*\| Mangalore Bus$/);
+      expect(title(src), path).not.toContain('Mangaluru');
+    }
   });
 });
 
@@ -267,4 +289,77 @@ test('a site under a sub-path gets canonical URLs under it and the same relative
   expect(src).toContain('<link rel="canonical" href="https://example.org/mangalore-bus/route/45c/">');
   expect(src).toContain('href="../../#/route/45c"');
   expect(sub.get('sitemap.xml')).toContain('<loc>https://example.org/mangalore-bus/</loc>');
+});
+
+describe('homepage (#310)', () => {
+  const src = withHome(readFileSync('index.html', 'utf8'), full, SITE);
+  const block = first(src, /<div id="app">([\s\S]*?)<\/div>/)!;
+
+  test('the element the app replaces holds one h1 and two sentences on what the app does, naming Mangalore (Mangaluru)', () => {
+    expect(readFileSync('index.html', 'utf8')).toContain('<div id="app"><!--home--></div>');
+    expect(all(src, /<h1/g)).toHaveLength(1);
+    expect(h1(block)).toBe('Mangalore Bus');
+    expect(text(block)).toContain('Mangalore (Mangaluru) city bus routes and stops');
+    expect(description(src)).toMatch(/^Mangalore \(Mangaluru\) city bus routes/);
+    expect(title(src)).toMatch(/^Mangalore Bus/);
+  });
+
+  test('links the routes index and the busiest route and stop pages, each a generated page', () => {
+    const links = all(block, /<a href="([^"]+)"/g);
+    expect(links[0]).toBe('routes/');
+    expect(links.filter((l) => l.startsWith('route/'))).toHaveLength(6);
+    expect(links.filter((l) => l.startsWith('stop/'))).toHaveLength(6);
+    for (const link of links) expect(files.has(`${link}index.html`), link).toBe(true);
+    const busiest = [...busyStops(net)].sort((a, b) => routesThrough(b.id) - routesThrough(a.id))[0];
+    const frequent = net.routes.filter((r) => r.headwayMin).sort((a, b) => a.headwayMin! - b.headwayMin!)[0];
+    expect(links).toContain(`stop/${busiest.id}/`);
+    expect(links).toContain(`route/${frequent.id}/`);
+  });
+
+  test('describes the site as a WebSite and a free WebApplication in JSON-LD, with no ratings', () => {
+    const graph = ld(src)['@graph'];
+    expect(graph).toEqual([
+      { '@type': 'WebSite', name: 'Mangalore Bus', url: SITE },
+      {
+        '@type': 'WebApplication',
+        name: 'Mangalore Bus',
+        url: SITE,
+        applicationCategory: 'TravelApplication',
+        operatingSystem: 'Any',
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
+        inLanguage: ['en', 'kn', 'hi'],
+      },
+    ]);
+  });
+});
+
+describe('llms.txt (#310)', () => {
+  const llms = files.get('llms.txt')!;
+
+  test('says what the site is, credits the data as the footer does, warns to check the board and links the routes index and sitemap', () => {
+    expect(llms).toMatch(/^# Mangalore Bus\n/);
+    expect(llms).toContain('Mangalore (Mangaluru)');
+    expect(llms).toContain('Data may be wrong: check the board on the bus.');
+    for (const credit of credits()) {
+      expect(llms).toContain(`- ${credit}`);
+      expect(page('routes/')).toContain(esc(credit));
+    }
+    expect(llms).not.toMatch(/permission/i);
+    expect(llms).toContain(`(${SITE}routes/)`);
+    expect(llms).toContain(`(${SITE}sitemap.xml)`);
+  });
+
+  test('robots.txt lets every crawler in, AI search included', () => {
+    expect(readFileSync('public/robots.txt', 'utf8')).toMatch(/^User-agent: \*\nAllow: \/\n/);
+  });
+});
+
+test('the manifest has an id, travel categories, and Plan and Nearby shortcuts with the 192 icon (#310)', () => {
+  expect(manifest).toMatchObject({ id: '/', categories: ['travel', 'navigation'] });
+  const shortcuts = manifest ? manifest.shortcuts! : [];
+  expect(shortcuts.map((s) => [s.name, parseRoute(s.url.slice(1)).name])).toEqual([
+    ['Plan a trip', 'plan'],
+    ['Nearby stops', 'nearby'],
+  ]);
+  for (const s of shortcuts) expect(s.icons).toEqual([{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }]);
 });

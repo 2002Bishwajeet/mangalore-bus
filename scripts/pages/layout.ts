@@ -15,8 +15,13 @@ export interface Page {
   title: string;
   description: string;
   crumbs: Crumb[];
+  items?: Crumb[];
   body: string;
 }
+
+export const PLACE = 'Mangalore (Mangaluru)';
+export const WARNING = 'Data may be wrong: check the board on the bus.';
+export const credits = (): string[] => [t('attr.routes'), t('attr.ksrtcTimings'), t('attr.osm')];
 
 const ROLES = ['surface', 'on-surface', 'on-surface-variant', 'surface-container', 'outline-variant', 'primary', 'primary-container', 'on-primary-container', 'filled', 'on-filled', 'plate-edge'];
 const vars = (values: Record<string, string>) => ROLES.map((k) => `--${k}:${values[k]};`).join('');
@@ -59,12 +64,15 @@ footer a{display:inline-block;padding:14px 0;margin:-14px 0}`;
 
 const link = (path: string, depth: number) => '../'.repeat(depth) + path;
 
-function breadcrumbs(crumbs: Crumb[], site: string): string {
-  const itemListElement = crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: site + c.path }));
-  return JSON.stringify({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement }).replace(/</g, '\\u003c');
-}
+export const jsonLd = (...graph: object[]): string =>
+  `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c')}</script>`;
 
-export function layout({ path, title, description, crumbs, body }: Page, site: string): string {
+const list = (type: string, crumbs: Crumb[], site: string) => ({
+  '@type': type,
+  itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: site + c.path })),
+});
+
+export function layout({ path, title, description, crumbs, items, body }: Page, site: string): string {
   const depth = path.split('/').length - 1;
   const url = site + path;
   const meta = (attr: string, name: string, content: string) => `<meta ${attr}="${name}" content="${esc(content)}">`;
@@ -88,7 +96,7 @@ ${meta('property', 'og:description', description)}
 ${meta('property', 'og:url', url)}
 ${meta('property', 'og:image', `${site}og.png`)}
 ${meta('name', 'twitter:card', 'summary_large_image')}
-<script type="application/ld+json">${breadcrumbs(crumbs, site)}</script>
+${jsonLd(list('BreadcrumbList', crumbs, site), ...(items ? [list('ItemList', items, site)] : []))}
 <style>${CSS}</style>
 </head>
 <body>
@@ -97,8 +105,8 @@ ${meta('name', 'twitter:card', 'summary_large_image')}
 ${body}
 </main>
 <footer>
-<p>Data may be wrong: check the board on the bus.</p>
-<p>${esc(t('attr.routes'))}. ${esc(t('attr.ksrtcTimings'))}. ${esc(t('attr.osm'))}.</p>
+<p>${WARNING}</p>
+<p>${credits().map((c) => `${esc(c)}.`).join(' ')}</p>
 <p><a href="${link('', depth)}">${BRAND}</a> · <a href="${link('#/privacy', depth)}">Privacy</a> · <a href="${link('#/privacy', depth)}">Terms</a></p>
 </footer>
 </body>

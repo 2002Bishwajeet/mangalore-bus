@@ -7,13 +7,14 @@ import preact from '@preact/preset-vite';
 import { VitePWA, type VitePWAOptions } from 'vite-plugin-pwa';
 import { MAP_CACHE } from './src/map/offline';
 import type { Network } from './src/types';
-import { buildPages, PAGE_DIRS } from './scripts/pages/pages';
+import { buildPages, PAGE_DIRS, withHome } from './scripts/pages/pages';
 import { appVersion } from './scripts/app-version';
 
 const base = process.env.BASE ?? '/';
 const siteUrl = new URL(base, process.env.ORIGIN ?? 'https://mangalorebus.in').href;
 const MAP_CHUNKS = ['map', 'maplibre-gl-worker'].map((name) => `assets/${name}-`);
 const MAP_PUBLIC = 'public/map';
+const ICON_192 = { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' };
 
 const rev = (content: string | Uint8Array) => createHash('sha256').update(content).digest('hex').slice(0, 12);
 const entry = (path: string, content: string | Uint8Array) => ({ path, bytes: Buffer.byteLength(content), rev: rev(content) });
@@ -57,13 +58,36 @@ export const workbox: VitePWAOptions['workbox'] = {
   ],
 };
 
+export const manifest: VitePWAOptions['manifest'] = {
+  name: 'Mangalore Bus',
+  short_name: 'MangaloreBus',
+  description: 'Ride Mangalore like a local. Find your bus, the stop to catch it and when to get off. Works offline and is free.',
+  theme_color: '#ffc928',
+  background_color: '#ffc928',
+  display: 'standalone',
+  id: base,
+  start_url: base,
+  scope: base,
+  categories: ['travel', 'navigation'],
+  shortcuts: [
+    { name: 'Plan a trip', url: `${base}#/plan`, icons: [ICON_192] },
+    { name: 'Nearby stops', url: `${base}#/nearby`, icons: [ICON_192] },
+  ],
+  icons: [
+    ICON_192,
+    { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+    { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+  ],
+};
+
 function searchPages(): Plugin {
+  const network = (): Network => JSON.parse(readFileSync('public/data/network.json', 'utf8'));
   return {
     name: 'search-pages',
     apply: 'build',
+    transformIndexHtml: (html) => withHome(html, network(), siteUrl),
     generateBundle() {
-      const network: Network = JSON.parse(readFileSync('public/data/network.json', 'utf8'));
-      for (const [fileName, source] of buildPages(network, siteUrl)) this.emitFile({ type: 'asset', fileName, source });
+      for (const [fileName, source] of buildPages(network(), siteUrl)) this.emitFile({ type: 'asset', fileName, source });
     },
   };
 }
@@ -97,21 +121,7 @@ export default defineConfig({
     preact(),
     VitePWA({
       registerType: 'prompt',
-      manifest: {
-        name: 'Mangalore Bus',
-        short_name: 'MangaloreBus',
-        description: 'Ride Mangalore like a local. Find your bus, the stop to catch it and when to get off. Works offline and is free.',
-        theme_color: '#ffc928',
-        background_color: '#ffc928',
-        display: 'standalone',
-        start_url: base,
-        scope: base,
-        icons: [
-          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-        ],
-      },
+      manifest,
       workbox,
     }),
     offlineMapList(),
