@@ -7,7 +7,8 @@ import preact from '@preact/preset-vite';
 import { VitePWA, type VitePWAOptions } from 'vite-plugin-pwa';
 import { MAP_CACHE } from './src/map/offline';
 import type { Network } from './src/types';
-import { buildPages, PAGE_DIRS, withHome } from './scripts/pages/pages';
+import { withHome } from './scripts/pages/home';
+import { buildPages, PAGE_DIRS } from './scripts/pages/pages';
 import { appVersion } from './scripts/app-version';
 
 const base = process.env.BASE ?? '/';

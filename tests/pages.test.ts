@@ -3,7 +3,8 @@ import { describe, expect, test } from 'vitest';
 import { parseRoute } from '../src/router';
 import type { Network, Route } from '../src/types';
 import { manifest, workbox } from '../vite.config';
-import { buildPages, busyStops, PAGE_DIRS, withHome } from '../scripts/pages/pages';
+import { withHome } from '../scripts/pages/home';
+import { buildPages, busyStops, PAGE_DIRS } from '../scripts/pages/pages';
 import { credits, esc } from '../scripts/pages/layout';
 
 const SITE = 'https://mangalorebus.in/';
