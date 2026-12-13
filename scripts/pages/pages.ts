@@ -211,7 +211,6 @@ function homeBlock(net: Network): string {
 </section>`;
 }
 
-/** Fills index.html's `<!--home-->` with crawlable links the app replaces on mount, and adds the homepage JSON-LD (#310). */
 export function withHome(indexHtml: string, net: Network, siteUrl: string): string {
   const app = { name: BRAND, url: siteUrl };
   const ld = jsonLd(
