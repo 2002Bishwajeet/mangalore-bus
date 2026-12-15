@@ -2,12 +2,12 @@ import type { ComponentChildren } from 'preact';
 import { useId, useState } from 'preact/hooks';
 import type { NetworkData } from '../data';
 import { headings } from '../direction';
-import { number } from '../format';
+import { distance, number } from '../format';
 import { getLang, t } from '../i18n/t';
 import { askOnNextScreen, routesAt, useLocation } from '../location';
 import { stopLabel } from '../names';
 import { PRIVACY_HREF } from '../router';
-import { isRough, stopMark } from '../report';
+import { farFrom, isRough, stopMark, type StopMark } from '../report';
 import { clientId, firstStopMark } from '../report-queue';
 import type { Route } from '../types';
 import { AllBusesToggle, allBusesLabel, BUS_FOLD } from '../ui/AllBuses';
@@ -74,20 +74,39 @@ export function HereReport({ stopId, name, route, toward: next, data, onSent }: 
         />
       )}
       <HereFix>
-        {(fix, rough) => (
-          <button
-            class={rough ? 'btn-text' : 'btn'}
-            type="button"
-            onClick={() => {
-              deliver(stopMark({ stopId, stop: name, route: picked?.id, toward, ...fix }, clientId()));
-              onSent();
-            }}
-          >
-            {t(rough ? 'here.sendAnyway' : 'here.send')}
-          </button>
-        )}
+        {(fix, rough) => <SendMark mark={{ stopId, stop: name, route: picked?.id, toward, ...fix }} rough={rough} data={data} onSent={onSent} />}
       </HereFix>
     </div>
+  );
+}
+
+function SendMark({ mark, rough, data, onSent }: { mark: StopMark; rough: boolean; data: NetworkData; onSent: () => void }) {
+  const lang = getLang();
+  const far = farFrom(data, mark);
+  const send = (m: StopMark) => () => {
+    deliver(stopMark(m, clientId()));
+    onSent();
+  };
+  if (!far) {
+    return (
+      <button class={rough ? 'btn-text' : 'btn'} type="button" onClick={send(mark)}>
+        {t(rough ? 'here.sendAnyway' : 'here.send')}
+      </button>
+    );
+  }
+  const stop = stopLabel(data, mark.stopId!, lang);
+  return (
+    <>
+      <p role="status">{t('here.far', { stop, distance: distance(far.metres, lang) })}</p>
+      {far.instead && (
+        <button class="btn" type="button" onClick={send(far.instead)}>
+          {t('here.instead', { stop: stopLabel(data, far.instead.stopId!, lang) })}
+        </button>
+      )}
+      <button class="btn-text" type="button" onClick={send(mark)}>
+        {t('here.farAnyway', { stop })}
+      </button>
+    </>
   );
 }
 

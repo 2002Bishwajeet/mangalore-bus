@@ -5,6 +5,8 @@ export interface LatLon {
   lon: number;
 }
 
+export const FAR_M = 400;
+
 const R = 6371008.8; // mean Earth radius, metres
 const rad = Math.PI / 180;
 

@@ -69,6 +69,21 @@ describe('crowd', () => {
     expect(c.far).toEqual([{ stopId: 'kankanady', lat: far.lat, lon: far.lon, metres: 511 }]);
   });
 
+  test('two riders whose far marks agree say the stop may be in the wrong place, and make no boarding point (#319)', () => {
+    const c = crowd([mark('a', 4500), mark('b', 4510, { route: '45c', toward: 'kuloor' }), mark('c', 900)], stops, []);
+    expect(c.points).toEqual([]);
+    expect(c.candidates).toEqual([]);
+    expect(c.wrongPlace).toEqual([{ stopId: 'kankanady', lat: expect.closeTo(12.8701 + 4505 * M, 4), lon: 74.85, riders: 2, metres: 4516 }]);
+    expect(c.far).toEqual([expect.objectContaining({ stopId: 'kankanady', metres: 911 })]);
+    expect(renderCrowd(c)).toMatch(/### Stop may be in the wrong place: check\n[^#]*\| kankanady \| [\d.]+ \| 74\.85 \| 2 \| 4516 \|/);
+  });
+
+  test('one rider sending far marks again and again is still only far marks', () => {
+    const c = crowd([mark('a', 4500), mark('a', 4505)], stops, []);
+    expect(c.wrongPlace).toEqual([]);
+    expect(c.far).toHaveLength(2);
+  });
+
   test('a mark for a stop the network lacks is reported as far', () => {
     expect(crowd([mark('a', 0, { stopId: 'nowhere' })], stops, []).far).toEqual([
       { stopId: 'nowhere', lat: 12.8701, lon: 74.85, metres: null },
@@ -84,13 +99,20 @@ describe('crowd', () => {
   test('problem reports are listed, never turned into data', () => {
     const problem = mark(null, 0, { kind: 'problem', lat: null, lon: null, text: 'Bus 45C no longer\nstops here' });
     const c = crowd([problem], stops, []);
-    expect(c).toMatchObject({ points: [], candidates: [], far: [], problems: [problem] });
+    expect(c).toMatchObject({ points: [], candidates: [], far: [], wrongPlace: [], problems: [problem] });
     expect(renderCrowd(c)).toContain('| 2026-11-20 | kankanady |  | Bus 45C no longer stops here |');
   });
 
   test('the report section names every list', () => {
     const md = renderCrowd(crowd([mark('a', 0), mark('b', 1), mark('c', 100), mark('d', 900)], stops, []));
-    for (const h of ['## Rider marks', '### New boarding points', '### Candidates (1 rider or map picks only): check', '### Far marks: check', '### Problem reports'])
+    for (const h of [
+      '## Rider marks',
+      '### New boarding points',
+      '### Candidates (1 rider or map picks only): check',
+      '### Stop may be in the wrong place: check',
+      '### Far marks: check',
+      '### Problem reports',
+    ])
       expect(md).toContain(h);
   });
 });

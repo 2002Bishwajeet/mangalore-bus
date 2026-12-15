@@ -337,8 +337,9 @@ test.describe('stops without a known location', () => {
         });
       const openHere = async (row: Locator) => {
         await row.getByRole('button', { name: new RegExp(`^${en['here.button']}: `) }).click();
-        await expect(row.getByRole('status')).toHaveText(fill('here.found', { m: 12 }));
-        await expect(stopList(page).getByRole('status')).toHaveCount(1);
+        const found = fill('here.found', { m: 12 });
+        await expect(row.getByText(found, { exact: true })).toBeVisible();
+        await expect(stopList(page).getByText(found, { exact: true })).toHaveCount(1);
         const measured = await line(row);
         expect(measured.bottom).toBeGreaterThan(2 * measured.dot + 40);
         return measured;
@@ -361,9 +362,10 @@ test.describe('stops without a known location', () => {
       }
     });
 
-    test('reports an approximate stop by its id when the app is in Kannada', async ({ page }) => {
+    test('reports an approximate stop by its id when the app is in Kannada', async ({ page, context }) => {
       const stop = net.stops.find((s) => s.approx && s.name.kn)!;
       const onRoute = net.routes.find((r) => r.stopIds.includes(stop.id))!;
+      await context.setGeolocation({ latitude: stop.lat, longitude: stop.lon, accuracy: 12 });
       await page.addInitScript(() => localStorage.setItem('mb:v1:lang', 'kn'));
       await page.goto(`./#/route/${onRoute.id}`);
       await main(page).getByRole('button', { name: `${kn['here.button']}: ${stop.name.kn}`, exact: true }).first().click();
