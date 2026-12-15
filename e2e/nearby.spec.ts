@@ -59,7 +59,7 @@ test.describe('near the service bus stand', () => {
     expect(await page.evaluate(() => localStorage.getItem('mb:v1:lastfix'))).toContain('12.86');
 
     await page.getByRole('main').getByRole('link').filter({ has: page.getByRole('heading', { level: 2 }) }).first().click();
-    await expect(page).toHaveURL(/#\/plan\?to=stop:.+$/);
+    await expect(page).toHaveURL(/#\/nearby\?stop=.+$/);
   });
 
   test('"All N buses" shows every bus at the stop in place, 48 px tall, and folds back (#134)', async ({ page }, testInfo) => {
@@ -79,7 +79,7 @@ test.describe('near the service bus stand', () => {
     await expect(plates.and(page.locator(':not(.plate-unconfirmed)'))).toHaveCount(n);
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(toggle).toHaveText(en['nearby.fewerRoutes']);
-    await expect(page, 'phones have no stop screen, so the buses open here').not.toHaveURL(/#\/plan/);
+    await expect(page, 'on a phone the fold opens the buses in the card, not the stop screen').not.toHaveURL(/stop=/);
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
       await shot(page, testInfo, `nearby-all-buses-${colorScheme}`);
