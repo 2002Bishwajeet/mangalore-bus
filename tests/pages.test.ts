@@ -11,7 +11,9 @@ const SITE = 'https://mangalorebus.in/';
 const full: Network = JSON.parse(readFileSync('public/data/network.json', 'utf8'));
 const net: Network = { ...full, routes: full.routes.filter((r) => r.source !== 'blog') };
 const files = buildPages(full, SITE);
-const html = [...files].filter(([path]) => path.endsWith('.html'));
+const isStub = (src: string) => src.includes('http-equiv="refresh"');
+const html = [...files].filter(([path, src]) => path.endsWith('.html') && !isStub(src));
+const stubs = [...files].filter(([, src]) => isStub(src)).map(([path]) => path);
 const page = (path: string) => files.get(`${path}index.html`)!;
 const urlOf = (path: string) => SITE + path.replace(/index\.html$/, '');
 
@@ -35,6 +37,7 @@ describe('generated search pages (#241)', () => {
         ...busy.map((s) => `stop/${s.id}/index.html`),
         'routes/index.html',
         ...rangePaths.map((p) => `${p}index.html`),
+        ...stubs,
         'sitemap.xml',
         'llms.txt',
       ].sort(),
@@ -281,6 +284,43 @@ describe('names', () => {
     const out = buildPages(odd, SITE).get('stop/state-bank/index.html')!;
     expect(out).toContain('<h1>State &lt;Bank&gt; &amp; &quot;Co&quot;</h1>');
     expect(out).not.toContain('<Bank>');
+  });
+});
+
+describe('renamed route and stop URLs (#314)', () => {
+  const target = (src: string) => first(src, /<meta http-equiv="refresh" content="0; url=([^"]+)">/);
+
+  test('route/3f/ redirects to route/3f-kottara-nanthoor/ with noindex, a canonical and a plain link, and stays out of the sitemap and llms.txt', () => {
+    const src = page('route/3f/');
+    expect(target(src)).toBe('../3f-kottara-nanthoor/');
+    expect(src).toContain(`<link rel="canonical" href="${SITE}route/3f-kottara-nanthoor/">`);
+    expect(src).toContain('<meta name="robots" content="noindex">');
+    expect(src).toContain('<a href="../3f-kottara-nanthoor/">');
+    expect(files.get('sitemap.xml')).not.toContain('route/3f/');
+    expect(files.get('llms.txt')).not.toContain('route/3f/');
+  });
+
+  test('every moved id whose current id has a page gets a stub pointing at that page, and no other', () => {
+    const expected = (['route', 'stop'] as const).flatMap((dir) =>
+      Object.entries(full.moved[dir])
+        .filter(([, id]) => files.has(`${dir}/${id}/index.html`))
+        .map(([old]) => `${dir}/${old}/index.html`),
+    );
+    expect(stubs.length).toBeGreaterThan(0);
+    expect([...stubs].sort()).toEqual(expected.sort());
+    for (const path of stubs) {
+      const src = files.get(path)!;
+      const to = new URL(target(src)!, urlOf(path)).href;
+      expect(isStub(files.get(`${to.slice(SITE.length)}index.html`)!), path).toBe(false);
+      expect(first(src, /<link rel="canonical" href="([^"]+)">/)).toBe(to);
+    }
+  });
+
+  test('a stub never replaces a real page, and a target without a page gets no stub', () => {
+    const [a, b] = net.routes;
+    const out = buildPages({ ...full, moved: { ...full.moved, route: { [a.id]: b.id, gone: 'no-such-route' } } }, SITE);
+    expect(out.get(`route/${a.id}/index.html`)).toBe(files.get(`route/${a.id}/index.html`));
+    expect(out.has('route/gone/index.html')).toBe(false);
   });
 });
 
