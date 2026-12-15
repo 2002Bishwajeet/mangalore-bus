@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { sourceDrafts } from '../../scripts/data/drafts';
 import { makeKey } from '../../scripts/data/match';
 import type { CsvRoute, WikiRoute } from '../../scripts/data/parse';
+import { ends } from '../../scripts/data/route-draft';
 import type { MbusSnapshot } from '../../scripts/fetch-mangalurubus';
 
 const key = makeKey({});
@@ -60,6 +61,35 @@ describe('a Wikipedia or CSV route joins a MangaluruBus route only under its own
     const { comparison, sameCorridor } = sourceDrafts([wiki], [], snapshot([['1', mb1], ['17', mb17]]), key);
     expect(comparison.kept).toEqual(['13S (Wikipedia 1, old 13S): State Bank → KUNJATHBAIL']);
     expect(sameCorridor.get('13S')).toEqual(['17']);
+  });
+
+  test('rows MangaluruBus lacks under one old number fold into one route when they run one path at one frequency (#296)', () => {
+    const toKonaje = (number: string, via: string[], headwayText = 'Every hour'): WikiRoute => ({ number, oldNumber: '51B', start: 'Kottara', end: 'Konaje', via, headwayText });
+    const via = ['Urwa Store', 'Ladyhill', 'PVS', 'Jyothi', 'Kankanady', 'Pumpwell', 'Thokottu', 'Kotekar', 'Madoor', 'Deralakatte'];
+    const twins = [toKonaje('51E', via), toKonaje('51F', via.filter((s) => s !== 'Madoor').map((s) => (s === 'Thokottu' ? 'Thokkottu' : s)))];
+    const { drafts, comparison, counts, unusedFrequencies } = sourceDrafts(twins, [], snapshot([]), key);
+    expect(drafts.map((d) => [d.number, d.headwayText, d.searchNumbers])).toEqual([['51B', 'Every hour', ['51E', '51F']]]);
+    expect(comparison.kept).toHaveLength(2);
+    expect(counts).toMatchObject({ mergedIntoMbus: 0, secondaryKept: 2, duplicates: 1 });
+    expect(unusedFrequencies).toEqual([]);
+    expect(sourceDrafts([twins[0], { ...twins[1], headwayText: 'Every 2 hours' }], [], snapshot([]), key).drafts).toHaveLength(2);
+  });
+
+  test('rows under one old number on different paths stay apart: 13S via Urwa and via Konchady, 13H to Kunjathbail and to Bondel (#296)', () => {
+    const wiki: WikiRoute[] = [
+      { number: '1', oldNumber: '13S', start: 'State Bank', end: 'KUNJATHBAIL', via: ['Carstreet', 'Urwa'], headwayText: 'Every hour', headwayMin: 60 },
+      { number: '11M', oldNumber: '13S', start: 'State Bank', end: 'Kunjathbail', via: ['Lalbag', 'Kuntikan', 'Konchady'], headwayText: 'Every hour', headwayMin: 60 },
+      { number: '7D', oldNumber: '13H', start: 'Mangaladevi', end: 'Kunjathbail', via: ['Kankanadi', 'Lalbag'], headwayText: 'Every 30 mins', headwayMin: 30 },
+      { number: '8C', oldNumber: '13H', start: 'Mangaldevi', end: 'Bondel', via: ['Valencia', 'Lalbagh', 'Ladyhill', 'Kavoor'], headwayText: 'Every 30 mins', headwayMin: 30 },
+    ];
+    expect(sourceDrafts(wiki, [], snapshot([['1', mb1], ['17', mb17]]), key).drafts.map((d) => [d.number, ends(d)])).toEqual([
+      ['1', 'Car Street → Kunjathbail'],
+      ['17', 'State Bank → Kunjathbail'],
+      ['13S', 'State Bank → KUNJATHBAIL'],
+      ['13S', 'State Bank → Kunjathbail'],
+      ['13H', 'Mangaladevi → Kunjathbail'],
+      ['13H', 'Mangaldevi → Bondel'],
+    ]);
   });
 
   test('Wikipedia 49, old 43 (State Bank → Talapady) joins bus 43, not 42, which runs its ends', () => {

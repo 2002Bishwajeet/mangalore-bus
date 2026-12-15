@@ -2,7 +2,7 @@
   { "name": "State Bank to Katipalla", "from": [12.8679, 74.8389], "to": "katipalla-kaikamba",
     "expect": { "firstRoute": "45C", "changes": 0 }, "verified": "2026-12-08", "by": "spec" },
   { "name": "State Bank to Bondel", "from": [12.86317, 74.83735], "to": "bondel",
-    "expect": { "firstRoute": "19", "changes": 0 }, "verified": "2026-12-10", "by": "#305: 14 is only on old lists, 19 is current" },
+    "expect": { "firstRoute": "19", "changes": 0 }, "verified": "2026-12-08", "by": "spec" },
   { "name": "State Bank to Mangaladevi", "from": [12.86317, 74.83735], "to": "mangaladevi",
     "expect": { "firstRoute": "27", "changes": 0 }, "verified": "2026-12-08", "by": "spec" },
   { "name": "Mangaladevi to Surathkal", "from": [12.84922, 74.84529], "to": "surathkal",
