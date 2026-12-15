@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { awaitFix, en, evidence, fixStrings, openFixSheet, STATE_BANK_BUS_STAND } from './helpers';
+import { awaitFix, coords, en, evidence, fill, fixStrings, KAIKAMBA, openFixSheet, STATE_BANK, STATE_BANK_BUS_STAND, stopName } from './helpers';
 
 test.describe('Mark this stop', () => {
   test.use({ geolocation: { ...STATE_BANK_BUS_STAND, accuracy: 12 }, permissions: ['geolocation'] });
@@ -25,5 +25,21 @@ test.describe('Mark this stop', () => {
       await page.emulateMedia({ colorScheme });
       await evidence(page, testInfo, `mark-stop-${colorScheme}`);
     }
+  });
+
+  test('far from the stop, it says how far and offers the stop the rider is at, or to send anyway (#319)', async ({ page, context }, testInfo) => {
+    const sheet = await openFixSheet(page);
+    await sheet.getByRole('button', { name: fixStrings['fix.here'], exact: true }).click();
+    await awaitFix(sheet, context);
+    await context.setGeolocation({ ...coords(KAIKAMBA), accuracy: 12 });
+
+    await expect(sheet.getByRole('status').filter({ hasText: stopName(STATE_BANK) })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: en['here.send'] })).toHaveCount(0);
+    await expect(sheet.getByRole('button', { name: fill('here.instead', { stop: stopName(KAIKAMBA) }) })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: fill('here.farAnyway', { stop: stopName(STATE_BANK) }) })).toBeVisible();
+
+    if (testInfo.project.name !== 'android-chromium') return;
+    await page.emulateMedia({ colorScheme: 'light' });
+    await evidence(page, testInfo, 'mark-stop-far-light');
   });
 });

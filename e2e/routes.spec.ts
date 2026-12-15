@@ -361,9 +361,10 @@ test.describe('stops without a known location', () => {
       }
     });
 
-    test('reports an approximate stop by its id when the app is in Kannada', async ({ page }) => {
+    test('reports an approximate stop by its id when the app is in Kannada', async ({ page, context }) => {
       const stop = net.stops.find((s) => s.approx && s.name.kn)!;
       const onRoute = net.routes.find((r) => r.stopIds.includes(stop.id))!;
+      await context.setGeolocation({ latitude: stop.lat, longitude: stop.lon, accuracy: 12 });
       await page.addInitScript(() => localStorage.setItem('mb:v1:lang', 'kn'));
       await page.goto(`./#/route/${onRoute.id}`);
       await main(page).getByRole('button', { name: `${kn['here.button']}: ${stop.name.kn}`, exact: true }).first().click();

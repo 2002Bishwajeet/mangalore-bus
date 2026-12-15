@@ -22,6 +22,8 @@ import { nodes, type Node } from './helpers/vnodes';
 const queue = vi.hoisted(() => ({ sent: [] as unknown[] }));
 const roots = vi.hoisted(() => new Map<unknown, unknown>());
 const map = vi.hoisted(() => ({ reachable: true, supported: true }));
+const NEAR_B = { lat: 12.8501234, lon: 74.8401234, accuracy: 9 };
+const here = vi.hoisted(() => ({ fix: { lat: 12.8501234, lon: 74.8401234, accuracy: 9 } }));
 let hooks: unknown[] = [];
 let hook = 0;
 
@@ -42,7 +44,7 @@ vi.mock('preact', async (actual) => ({
 }));
 vi.mock('../src/location', async (actual) => ({
   ...(await actual<typeof import('../src/location')>()),
-  useLocation: () => ({ status: 'fresh', fix: { lat: 12.8612345, lon: 74.8412345, accuracy: 9 }, request: () => {} }),
+  useLocation: () => ({ status: 'fresh', fix: here.fix, request: () => {} }),
 }));
 vi.mock('../src/map/ShowMap', async (actual) => ({
   ...(await actual<typeof import('../src/map/ShowMap')>()),
@@ -65,6 +67,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   queue.sent = [];
+  here.fix = NEAR_B;
   hooks = [];
   map.reachable = true;
   map.supported = true;
@@ -130,7 +133,7 @@ describe('Fix this stop sheet (#244)', () => {
     (button(tree, t('here.send')).props.onClick as () => void)();
     await Promise.resolve();
     expect(queue.sent).toEqual([
-      expect.objectContaining({ kind: 'stop-mark', stopId: 'b', lat: 12.86123, lon: 74.84123, accuracy: 9 }),
+      expect.objectContaining({ kind: 'stop-mark', stopId: 'b', lat: 12.85012, lon: 74.84012, accuracy: 9 }),
     ]);
     expect(queue.sent[0]).not.toHaveProperty('source', 'map');
     expect(onClose).toHaveBeenCalled();
@@ -142,6 +145,36 @@ describe('Fix this stop sheet (#244)', () => {
     const tree = draw(HereReport, { stopId: 'b', name: 'Stop B', data: indexNetwork(loop), onSent: () => {} });
     const ways = tree.find((n) => n.type === (ChipGroup as unknown) && n.props.name === 'id-toward')!.props.options as [string, unknown][];
     expect(ways.map(([id]) => id)).toEqual(['c', 'a', 'x', 'd']);
+  });
+
+  describe('at the stop, more than 400 m from it (#319)', () => {
+    const farMark = (fix: { lat: number; lon: number }, bus?: string) => {
+      here.fix = { ...fix, accuracy: 4 };
+      hooks = [bus, bus && 'a'];
+      const onSent = vi.fn();
+      return { tree: draw(HereReport, { stopId: 'b', name: 'Stop B', data, onSent }), onSent };
+    };
+    const near = (id: string) => ({ lat: data.stopById.get(id)!.lat + 0.001, lon: data.stopById.get(id)!.lon });
+
+    it('says how far the stop is instead of the send button, and sends the mark as it is on send anyway', () => {
+      const { tree, onSent } = farMark({ lat: 12.855, lon: 74.845 });
+      expect(tree.filter((n) => n.props.role === 'status').map((n) => text(n.props.children))).toContain('Stop B is 780 m from you.');
+      expect(button(tree, t('here.send'))).toBeUndefined();
+      expect(tree.filter((n) => n.type === 'button' && n.props.class === 'btn')).toEqual([]);
+      (button(tree, 'Stop B is here: send anyway').props.onClick as () => void)();
+      expect(queue.sent).toEqual([expect.objectContaining({ kind: 'stop-mark', stopId: 'b', lat: 12.855, lon: 74.845 })]);
+      expect(onSent).toHaveBeenCalled();
+    });
+
+    it('offers the stop on the picked bus near the rider first, keeping the bus', () => {
+      const { tree, onSent } = farMark(near('c'), 'r1');
+      const instead = button(tree, 'Mark Stop C instead');
+      expect(instead.props.class).toBe('btn');
+      expect(button(tree, 'Stop B is here: send anyway').props.class).toBe('btn-text');
+      (instead.props.onClick as () => void)();
+      expect(queue.sent).toEqual([expect.objectContaining({ kind: 'stop-mark', stopId: 'c', route: 'r1', toward: undefined })]);
+      expect(onSent).toHaveBeenCalled();
+    });
   });
 
   it('on the map: starts on the stop and sends only the picked point, as a map mark', () => {

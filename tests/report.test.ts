@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { APP_VERSION as version } from '../src/version';
 import { NO_LONGER_RUNS } from '../src/no-longer-runs';
-import { feedback, isRough, mapMark, noLongerRuns, problem, stopMark } from '../src/report';
+import { indexNetwork } from '../src/data';
+import { farFrom, feedback, isRough, mapMark, noLongerRuns, problem, stopMark, type StopMark } from '../src/report';
+import { FAR_M } from '../src/routing/geo';
+import { toyNetwork } from './fixtures/toy-network';
 import { files, srcDir } from './helpers/files';
 
 describe('rider reports', () => {
@@ -116,5 +119,51 @@ describe('mapMark', () => {
 
   it('keeps the bus when the pick comes from its route page', () => {
     expect(mapMark('balebail', '9', fix, 'c-1').route).toBe('9');
+  });
+});
+
+describe('farFrom (#319)', () => {
+  const data = indexNetwork(toyNetwork);
+  const M = 1 / 111_195;
+  const at = (id: string, north = 0) => {
+    const s = data.stopById.get(id)!;
+    return { lat: s.lat + north * M, lon: s.lon, accuracy: 4 };
+  };
+  const markA = (where: { lat: number; lon: number; accuracy: number }, extra: Partial<StopMark> = {}): StopMark => ({
+    stopId: 'a',
+    stop: 'Stop A',
+    ...where,
+    ...extra,
+  });
+
+  it('lets a mark within 400 m of its stop, or with no stop id, go as it is', () => {
+    expect(FAR_M).toBe(400);
+    expect(farFrom(data, markA(at('a', FAR_M - 1)))).toBeUndefined();
+    expect(farFrom(data, { stop: 'Kodical Cross', ...at('m') })).toBeUndefined();
+  });
+
+  it('says how far a mark is from its stop, with nothing to offer instead when no stop is within 400 m', () => {
+    const far = farFrom(data, markA({ lat: 12.855, lon: 74.835, accuracy: 4 }));
+    expect(far?.metres).toBeCloseTo(775, -1);
+    expect(far?.instead).toBeUndefined();
+  });
+
+  it("offers the nearby stop on the picked route, keeping the bus and the direction when the bus heads that way from there", () => {
+    expect(farFrom(data, markA(at('c', 50), { route: 'r1', toward: 'b' }))?.instead).toEqual({
+      stopId: 'c',
+      stop: 'Stop C',
+      route: 'r1',
+      toward: 'b',
+      ...at('c', 50),
+    });
+  });
+
+  it('drops the direction when the bus does not head that way from the nearby stop', () => {
+    expect(farFrom(data, markA(at('d', 50), { route: 'r1', toward: 'b' }))?.instead).toMatchObject({ stopId: 'd', route: 'r1', toward: undefined });
+  });
+
+  it('offers only a stop the picked bus serves, and any stop when no bus is picked', () => {
+    expect(farFrom(data, markA(at('e', 50), { route: 'r1' }))?.instead).toBeUndefined();
+    expect(farFrom(data, markA(at('e', 50)))?.instead).toMatchObject({ stopId: 'e', stop: 'Stop E' });
   });
 });
