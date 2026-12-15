@@ -37,7 +37,6 @@ export interface FarMark extends LatLon {
   /** Null when the network has no such stop. */
   metres: number | null;
 }
-/** Far marks from 2+ riders that agree: the stop itself may be in the wrong place (#319). */
 export interface WrongPlace extends LatLon {
   stopId: string;
   riders: number;

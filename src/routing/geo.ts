@@ -5,7 +5,6 @@ export interface LatLon {
   lon: number;
 }
 
-/** A stop mark further than this from its stop: the app asks the rider which stop they mean, and the import never uses it (issue 319). */
 export const FAR_M = 400;
 
 const R = 6371008.8; // mean Earth radius, metres

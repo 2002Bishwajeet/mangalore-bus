@@ -59,11 +59,9 @@ export const stopMark = ({ stopId, stop, route, toward, lat, lon, accuracy }: St
 
 export interface Far {
   metres: number
-  /** The same mark for the stop nearest the rider within FAR_M: on the mark's bus when it names one, else any stop. */
   instead?: StopMark
 }
 
-/** How far a mark is from its stop when that is more than FAR_M; undefined when it is near, or names no stop the data has. */
 export function farFrom(data: NetworkData, mark: StopMark): Far | undefined {
   const stop = mark.stopId ? data.stopById.get(mark.stopId) : undefined
   const metres = stop ? haversine(stop, mark) : 0
