@@ -178,11 +178,33 @@ ${credits()
 - [Sitemap](${siteUrl}sitemap.xml): every route page and every stop on ${BUSY_ROUTES} or more routes
 `;
 
+const redirect = (to: string, url: string) => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moved | ${BRAND}</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="${url}">
+<meta http-equiv="refresh" content="0; url=${to}">
+</head>
+<body><p>This page has moved: <a href="${to}">${url}</a></p></body>
+</html>
+`;
+
+function redirects(net: Network, files: Map<string, string>, siteUrl: string): [string, string][] {
+  return (['route', 'stop'] as const).flatMap((dir) =>
+    Object.entries(net.moved[dir])
+      .filter(([old, id]) => files.has(`${dir}/${id}/index.html`) && !files.has(`${dir}/${old}/index.html`))
+      .map(([old, id]): [string, string] => [`${dir}/${old}/index.html`, redirect(`../${id}/`, `${siteUrl}${dir}/${id}/`)]),
+  );
+}
+
 export function buildPages(net: Network, siteUrl: string): Map<string, string> {
   setLang('en');
   const shown = pageNetwork(net);
   const pages = site(shown);
   const files = new Map(pages.map((p) => [`${p.path}index.html`, layout(p, siteUrl)]));
+  for (const [path, src] of redirects(net, files, siteUrl)) files.set(path, src);
   files.set('sitemap.xml', sitemap([siteUrl, ...pages.map((p) => siteUrl + p.path)], net.version));
   files.set('llms.txt', llms(shown, siteUrl));
   return files;
