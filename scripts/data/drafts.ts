@@ -11,7 +11,7 @@ export const SAME_ROUTE_SHARE = 0.7;
 export interface Comparison {
   /** MangaluruBus routes no Wikipedia or CSV route matched. */
   mbusOnly: string[];
-  /** Wikipedia and CSV routes MangaluruBus lacks under their number: kept, with numberConfidence "old" (#284). */
+  /** Wikipedia and CSV routes MangaluruBus lacks under their number: kept, with numberConfidence "old" (#284); rows under one number on one route at one frequency are one route (#296). */
   kept: string[];
   /** The same route in both under one number, between different ends; MangaluruBus's is kept. */
   differ: { mbus: string; other: string }[];
@@ -42,8 +42,10 @@ function longestCommonRun<T>(a: T[], b: T[], same: Same<T>): number {
 export const shareInOrder = <T>(a: T[], b: T[], same: Same<T> = equal) =>
   Math.max(longestCommonRun(a, b, same), longestCommonRun(a, [...b].reverse(), same)) / a.length;
 
-/** Stop id sequences of one route, whatever its number: the same ends and SAME_ROUTE_SHARE of `a` in order. */
-export const sameRoute = <T>(a: T[], b: T[]) => sameEnds(a, b) && shareInOrder(a, b) >= SAME_ROUTE_SHARE;
+/** Stop sequences of one route, whatever its number: the same ends and SAME_ROUTE_SHARE of `a` in order. */
+export const sameRoute = <T>(a: T[], b: T[], same: Same<T> = equal) => sameEnds(a, b, same) && shareInOrder(a, b, same) >= SAME_ROUTE_SHARE;
+
+const addSearchNumbers = (to: Draft, from: Draft) => to.searchNumbers.push(...from.searchNumbers.filter((n) => !to.searchNumbers.includes(n)));
 
 /**
  * Merge rule 3: names "roughly match" when the shorter is a run of words in the longer ("Mukka" in "NITK Mukka",
@@ -136,6 +138,7 @@ export function sourceDrafts(wiki: WikiRoute[], csv: CsvRoute[], mbus: MbusSnaps
   const comparison: Comparison = { mbusOnly: [], kept: [], differ: [], taken: [] };
   const matched = new Set<Draft>();
   const kept: Draft[] = [];
+  const folded: Draft[] = [];
   const fits: Fit[] = [];
   const byNumber = new Map<Draft, Draft>();
   const takenBy = new Map<Draft, Draft>();
@@ -150,7 +153,7 @@ export function sourceDrafts(wiki: WikiRoute[], csv: CsvRoute[], mbus: MbusSnaps
     const into = best(namesakes)[0]?.p;
     if (into) {
       for (const { p } of namesakes) matched.add(p);
-      into.searchNumbers.push(...d.searchNumbers.filter((n) => !into.searchNumbers.includes(n)));
+      addSearchNumbers(into, d);
       if (d.headwayText !== UNKNOWN_HEADWAY) {
         fits.push(...namesakes);
         if (!byNumber.has(into)) byNumber.set(into, d);
@@ -163,14 +166,18 @@ export function sourceDrafts(wiki: WikiRoute[], csv: CsvRoute[], mbus: MbusSnaps
       comparison.taken.push({ other: `${d.label}: ${ends(d)}`, mbus: `${clash.number}: ${ends(clash)}` });
       takenBy.set(d, clash);
     } else {
-      kept.push(d);
       comparison.kept.push(`${d.label}: ${ends(d)}`);
       const runAs = [...(sameCorridor.get(d.number) ?? []), ...best(same).map(({ p }) => p.number)];
       if (runAs.length) sameCorridor.set(d.number, Array.from(new Set(runAs)));
+      const twin = kept.find((x) => x.number === d.number && x.headwayText === d.headwayText && sameRoute(k, keys(x), sameKey));
+      if (twin) {
+        addSearchNumbers(twin, d);
+        folded.push(d);
+      } else kept.push(d);
     }
   }
 
-  const unusedFrequencies = assignFrequencies({ primary, primaryKeys, secondary, hasOldNumber, kept, fits, byNumber, takenBy, key, sameKey });
+  const unusedFrequencies = assignFrequencies({ primary, primaryKeys, secondary, hasOldNumber, kept: [...kept, ...folded], fits, byNumber, takenBy, key, sameKey });
   comparison.mbusOnly = primary.filter((p) => !matched.has(p)).map((p) => `${p.number}: ${ends(p)}`);
 
   const csvUnused = csv.filter((c) => oldNumbers.has(c.busNumber) && !usedCsv.has(c));
@@ -187,9 +194,10 @@ export function sourceDrafts(wiki: WikiRoute[], csv: CsvRoute[], mbus: MbusSnaps
       csvOnly: csvOnly.length,
       csvUnconfirmed: csvUnused.filter((c) => !confirmsSome(c)).length,
       csvSpare: csvUnused.filter(confirmsSome).length,
-      mergedIntoMbus: secondary.length - kept.length - comparison.taken.length,
+      mergedIntoMbus: secondary.length - comparison.kept.length - comparison.taken.length,
       numberTaken: comparison.taken.length,
-      secondaryKept: kept.length,
+      secondaryKept: comparison.kept.length,
+      duplicates: folded.length,
     },
     unconfirmed,
     comparison,

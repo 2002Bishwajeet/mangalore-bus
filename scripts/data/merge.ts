@@ -502,7 +502,7 @@ export function buildNetwork(
       blogRows: raw.blog.length,
       blogNew: blog.drafts.length,
       blogRoutesOut: blogOut.length,
-      duplicates: drafts.length - unique.length,
+      duplicates: sources.counts.duplicates + drafts.length - unique.length,
       routesOut: routes.length,
       ksrtcRoutesOut: routes.filter((r) => r.operator === 'ksrtc').length,
       routesDropped: dropped.length,
