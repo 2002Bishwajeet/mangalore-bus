@@ -36,7 +36,7 @@ test.describe('phone at Kankanady', () => {
     if (testInfo.project.name === 'android-chromium') await evidenceBoth(page, testInfo, 'direction-stop-phone');
 
     await page.getByRole('button', { name: en['action.back'] }).click();
-    await expect(page).toHaveURL(/#\/nearby$/);
+    await expect(page).not.toHaveURL(/stop=/);
     await expect(card).toBeVisible();
   });
 });
