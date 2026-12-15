@@ -6,6 +6,7 @@ import en from '../src/i18n/en.json';
 import type { LocationState } from '../src/location';
 import { ShowMap } from '../src/map/ShowMap';
 import { Nearby } from '../src/screens/Nearby';
+import { StopDetail } from '../src/screens/StopDetail';
 import { AllBusesToggle } from '../src/ui/AllBuses';
 import { RoutePlate } from '../src/ui/RoutePlate';
 import { StopCard } from '../src/ui/StopCard';
@@ -250,6 +251,25 @@ test('a click on a pin in the map beside a chosen stop opens that stop (#213)', 
   tap({ id: 'b' });
   expect(globalThis.location.hash).toBe('#/nearby?stop=b');
   vi.unstubAllGlobals();
+});
+
+test('on a phone a stop card opens that stop on its own screen, as it does beside the list on desktop (#301)', () => {
+  const { list } = renderNearby({ wide: false });
+  const cards = nodes(list).filter((n) => n.type === (StopCard as unknown));
+  expect(cards.length).toBeGreaterThan(1);
+  for (const card of cards) expect(card.props.stopHref).toBe(`#/nearby?stop=${(card.props.stop as { id: string }).id}`);
+});
+
+test('on a phone a chosen stop fills the screen with its buses by direction, Plan from here and its own map (#301)', () => {
+  const { list: screen, detail } = renderNearby({ wide: false, selected: 'a' });
+  expect(detail).toBeUndefined();
+  expect(screen.type).toBe(StopDetail);
+  expect((screen.props.stop as { id: string }).id).toBe('a');
+  expect(screen.props.map).toBeFalsy();
+  const meta = nodes(screen.props.children);
+  expect(meta.find((n) => n.type === 'button')!.props.children).toBe(en['nearby.planFrom']);
+  const map = meta.find((n) => n.type === (ShowMap as unknown))!;
+  expect(answerIds(map)).toEqual(['a']);
 });
 
 test('the list pane is titled for desktop, where no app bar names the screen (#213)', () => {

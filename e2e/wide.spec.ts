@@ -699,7 +699,7 @@ test.describe('tablet 820×1180', () => {
     const bar = (await nav(page).boundingBox())!;
     expect(bar.y + bar.height).toBeCloseTo(1180, 0);
     await expect(listPane(page)).toHaveCount(0);
-    await expect(stopCardLink(page.getByRole('main'))).toHaveAttribute('href', /^#\/plan\?to=stop:.+$/);
+    await expect(stopCardLink(page.getByRole('main'))).toHaveAttribute('href', /^#\/nearby\?stop=.+$/);
   });
 });
 
@@ -719,7 +719,7 @@ test.describe('phone 390 px', () => {
     expect(bar.width).toBe(390);
     expect(bar.y + bar.height).toBeCloseTo(844, 0);
     await expect(listPane(page)).toHaveCount(0);
-    await expect(stopCardLink(page.getByRole('main'))).toHaveAttribute('href', /^#\/plan\?to=stop:.+$/);
+    await expect(stopCardLink(page.getByRole('main'))).toHaveAttribute('href', /^#\/nearby\?stop=.+$/);
 
     await page.goto(ROUTE);
     await expect(page.getByRole('heading', { level: 1, name: plate('45C') })).toBeVisible();

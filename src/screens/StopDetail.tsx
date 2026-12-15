@@ -30,7 +30,7 @@ export function StopDetail({ stop, routes, data, map, children }: StopDetailProp
     <article>
       <header class="route-head">
         <h2 class="title">{name}</h2>
-        <p class="route-meta">{children}</p>
+        <div class="route-meta">{children}</div>
       </header>
       {groups.length === 1 ? (
         <RouteList routes={groups[0].routes} back={groups[0].back} data={data} label={t('nearby.routesAt', { name })} />

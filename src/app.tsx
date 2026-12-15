@@ -32,11 +32,13 @@ import { SnackbarHost, showSnackbar, showUpdateSnackbar } from './ui/Snackbar';
 import type { TopBar } from './ui/TopArea';
 import { TwoPane, useWide } from './ui/TwoPane';
 
+const NEARBY: AppRoute = { name: 'nearby', params: {} };
+
 // Which tab a screen belongs to, and where its back button goes on a cold deep link.
 const PARENT: Partial<Record<AppRoute['name'], AppRoute>> = {
   route: { name: 'routes', params: {} },
   trip: { name: 'plan', params: {} },
-  settings: { name: 'nearby', params: {} },
+  settings: NEARBY,
   privacy: { name: 'settings', params: {} },
 };
 
@@ -77,7 +79,10 @@ export function App() {
       setLangState(l);
     });
 
-  const parent = PARENT[route.name];
+  const ready = net.status === 'ready' ? net.data : undefined;
+  const stopId = route.name === 'nearby' && route.params.stop && ready ? currentId(ready, 'stop', route.params.stop) : undefined;
+  const stopScreen = !wide && !!stopId;
+  const parent = stopScreen ? NEARBY : PARENT[route.name];
   const tab = parent && route.name !== 'settings' ? parent.name : route.name;
   const routeNumber = (route.name === 'route' && net.status === 'ready' && net.data.routeById.get(route.params.id)?.number) || '';
   const needsNoData = route.name === 'settings' || route.name === 'privacy';
@@ -118,8 +123,7 @@ export function App() {
   };
   const searchOverlay = (near?: LatLon) =>
     searching && net.status === 'ready' && <SearchView data={net.data} near={near} onClose={closeSearch} />;
-  const ready = net.status === 'ready' ? net.data : undefined;
-  const nearbyData = route.name === 'nearby' ? ready : undefined;
+  const nearbyData = route.name === 'nearby' && !stopScreen ? ready : undefined;
 
   const pins = ready ? withCurrentIds(ready, savedPins) : savedPins;
   const routeId = route.name === 'route' ? (ready && currentId(ready, 'route', route.params.id)) || route.params.id : undefined;
@@ -138,7 +142,7 @@ export function App() {
       <Nearby
         data={net.data}
         wide={wide}
-        selected={wide && route.params.stop ? currentId(net.data, 'stop', route.params.stop) : undefined}
+        selected={stopId}
         pins={pins}
         onPins={setPins}
         onSearch={openSearch}

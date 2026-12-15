@@ -8,7 +8,7 @@ import { nearby, routesAt, useLocation } from '../location';
 import { stopAnswer } from '../map/answer';
 import { ShowMap, useMapReachable } from '../map/ShowMap';
 import { mapSupported } from '../map/support';
-import { stopName, targetOf } from '../names';
+import { stopName } from '../names';
 import { href } from '../router';
 import type { LatLon } from '../routing/geo';
 import { busFilter, pinned, type Pinned } from '../storage';
@@ -110,7 +110,7 @@ export function Nearby({ data, wide, selected, pins, onPins, onSearch, searchOve
               stop={stop}
               metres={metres}
               routes={routesNear(stop.id)}
-              stopHref={wide ? href({ name: 'nearby', params: { stop: stop.id } }) : targetOf('stop', stop.id)}
+              stopHref={href({ name: 'nearby', params: { stop: stop.id } })}
               wide={wide}
               selected={stop.id === selected}
               pinned={pins.some((p) => p.kind === 'stop' && p.id === stop.id)}
@@ -160,6 +160,14 @@ export function Nearby({ data, wide, selected, pins, onPins, onSearch, searchOve
       onRestore={() => setMapFailed(false)}
     />
   );
+  const stopScreen = picked && (
+    <StopDetail stop={picked} routes={routesNear(picked.id)} data={data} map={wide && stopsMap(false)}>
+      <button class="btn" type="button" ref={planFrom} onClick={() => setPlanningFrom(true)}>
+        {t('nearby.planFrom')}
+      </button>
+      {!wide && <ShowMap answer={stopAnswer(picked)} title={stopName(picked, lang)} />}
+    </StopDetail>
+  );
   const closePlanFrom = () => {
     setPlanningFrom(false);
     planFrom.current?.focus();
@@ -171,22 +179,12 @@ export function Nearby({ data, wide, selected, pins, onPins, onSearch, searchOve
         <TwoPane
           title={t('page.nearby')}
           list={list}
-          detail={
-            picked ? (
-              <StopDetail stop={picked} routes={routesNear(picked.id)} data={data} map={stopsMap(false)}>
-                <button class="btn" type="button" ref={planFrom} onClick={() => setPlanningFrom(true)}>
-                  {t('nearby.planFrom')}
-                </button>
-              </StopDetail>
-            ) : (
-              !!listed.length && canMap && stopsMap(true)
-            )
-          }
+          detail={stopScreen || (!!listed.length && canMap && stopsMap(true))}
           selected={selected}
           empty={t(canMap ? 'pane.stop' : 'pane.noMap')}
         />
       ) : (
-        list
+        stopScreen || list
       )}
       {searchOverlay(loc.fix)}
       {planningFrom && picked && (
