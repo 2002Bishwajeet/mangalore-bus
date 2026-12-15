@@ -36,10 +36,12 @@ test.describe('Mark this stop', () => {
     await expect(sheet.getByRole('status').filter({ hasText: stopName(STATE_BANK) })).toBeVisible();
     await expect(sheet.getByRole('button', { name: en['here.send'] })).toHaveCount(0);
     await expect(sheet.getByRole('button', { name: fill('here.instead', { stop: stopName(KAIKAMBA) }) })).toBeVisible();
-    await expect(sheet.getByRole('button', { name: fill('here.farAnyway', { stop: stopName(STATE_BANK) }) })).toBeVisible();
+    const anyway = sheet.getByRole('button', { name: fill('here.farAnyway', { stop: stopName(STATE_BANK) }) });
+    await expect(anyway).toBeVisible();
 
     if (testInfo.project.name !== 'android-chromium') return;
     await page.emulateMedia({ colorScheme: 'light' });
+    await anyway.evaluate((el) => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
     await evidence(page, testInfo, 'mark-stop-far-light');
   });
 });
