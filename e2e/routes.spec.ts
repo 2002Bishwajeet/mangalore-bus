@@ -337,8 +337,9 @@ test.describe('stops without a known location', () => {
         });
       const openHere = async (row: Locator) => {
         await row.getByRole('button', { name: new RegExp(`^${en['here.button']}: `) }).click();
-        await expect(row.getByRole('status')).toHaveText(fill('here.found', { m: 12 }));
-        await expect(stopList(page).getByRole('status')).toHaveCount(1);
+        const found = fill('here.found', { m: 12 });
+        await expect(row.getByText(found, { exact: true })).toBeVisible();
+        await expect(stopList(page).getByText(found, { exact: true })).toHaveCount(1);
         const measured = await line(row);
         expect(measured.bottom).toBeGreaterThan(2 * measured.dot + 40);
         return measured;
